@@ -401,6 +401,20 @@ class SupplyChainTests(unittest.TestCase):
             manifest["python_embed"]["sha256"],
             "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3",
         )
+        self.assertEqual(
+            manifest["systemrescue"]["sha256"],
+            "b71b98ba6b92145524cb1a72206b9888a59861ad6fb05d127faf618ca0136891",
+        )
+        self.assertEqual(
+            manifest["ventoy"]["windows"]["sha256"],
+            "08c5b2ffabcb81da89eb24fc3607842cb58ada3ee67579f16682208aef685b00",
+        )
+        prepare = (ROOT / "builder" / "prepare-usb.ps1").read_text(encoding="utf-8")
+        self.assertIn("ERASE-PHYDRIVE-", prepare)
+        self.assertNotIn("NOUSBCheck", prepare)
+        guide = (ROOT / "docs" / "AI-INSTALL.md").read_text(encoding="utf-8")
+        self.assertIn("prepare-usb.ps1 -List", guide)
+        self.assertIn("ERASE-PHYDRIVE-N", guide)
         ps1 = (ROOT / "builder" / "build-usb.ps1").read_text(encoding="utf-8")
         runtime = ps1.split("if ($DownloadRuntime)")[1].split("if ($DownloadModel)")[0]
         self.assertLess(runtime.find("python_embed.sha256"), runtime.find("Expand-Archive"))

@@ -54,7 +54,7 @@ if ($IsoPath) {
 
 function Get-File([string]$Url, [string]$Dest) {
   Write-Host "Downloading $Url"
-  & curl.exe -L --fail --retry 3 --output $Dest $Url
+  & curl.exe --ssl-no-revoke -L --fail --retry 3 --output $Dest $Url
   if ($LASTEXITCODE -ne 0) { throw "Download failed: $Url" }
 }
 

@@ -32,10 +32,20 @@
   },
   "systemrescue": {
     "version": "13.03",
-    "page": "https://www.system-rescue.org/Download/"
+    "page": "https://www.system-rescue.org/Download/",
+    "file": "systemrescue-13.03-amd64.iso",
+    "url": "https://fastly-cdn.system-rescue.org/releases/13.03/systemrescue-13.03-amd64.iso",
+    "sha256": "b71b98ba6b92145524cb1a72206b9888a59861ad6fb05d127faf618ca0136891",
+    "note": "SHA-256 from the official systemrescue-13.03-amd64.iso.sha256 published beside the ISO on 2026-12-16."
   },
   "ventoy": {
     "version": "1.1.19",
-    "page": "https://github.com/ventoy/Ventoy/releases/tag/v1.1.19"
+    "page": "https://github.com/ventoy/Ventoy/releases/tag/v1.1.19",
+    "windows": {
+      "url": "https://github.com/ventoy/Ventoy/releases/download/v1.1.19/ventoy-1.1.19-windows.zip",
+      "file": "ventoy-1.1.19-windows.zip",
+      "sha256": "08c5b2ffabcb81da89eb24fc3607842cb58ada3ee67579f16682208aef685b00",
+      "note": "SHA-256 from the v1.1.19 sha256.txt published with the Ventoy release."
+    }
   }
 }

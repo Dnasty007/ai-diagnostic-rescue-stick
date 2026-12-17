@@ -31,7 +31,11 @@ The page listens on `127.0.0.1` only.
 
 ## Put it on a USB stick
 
-1. Install [Ventoy](https://github.com/ventoy/Ventoy/releases/tag/v1.1.19) yourself. The builder in this repo does not partition or format a drive.
+An agent that is handed this repository should follow [docs/AI-INSTALL.md](docs/AI-INSTALL.md). On Windows that is `builder\prepare-usb.ps1 -List`, then an elevated install after the person types `ERASE-PHYDRIVE-N`. The script installs Ventoy, checks the SystemRescue and runtime hashes, and copies this project onto the stick.
+
+The copy step by itself still does not partition a drive:
+
+1. Install [Ventoy](https://github.com/ventoy/Ventoy/releases/tag/v1.1.19) yourself, or let `prepare-usb.ps1` do that after the erase confirmation.
 2. Download [SystemRescue](https://www.system-rescue.org/Download/) and remember the ISO path.
 3. Stage the stick. On Windows, from this folder:
 
