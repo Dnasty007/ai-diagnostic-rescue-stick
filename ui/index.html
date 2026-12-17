@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Diagnostic Rescue Stick</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #12161c;
+      --panel: #1c232d;
+      --line: #2d3848;
+      --text: #e7ecf2;
+      --muted: #9aa8b8;
+      --accent: #7eb6ff;
+      --ok: #8fdfb0;
+      --warn: #f0c36a;
+      --danger: #f0998a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 16px/1.45 "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    main { max-width: 880px; margin: 0 auto; padding: 24px 16px 48px; }
+    header { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    p { margin: 0; }
+    .muted { color: var(--muted); }
+    .pills { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pill { border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 13px; }
+    .pill.ok { color: var(--ok); }
+    .pill.warn { color: var(--warn); }
+    .pill.bad { color: var(--danger); }
+    #log {
+      margin-top: 18px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      min-height: 280px;
+      padding: 12px;
+    }
+    .msg { white-space: pre-wrap; padding: 10px 12px; border-radius: 10px; margin: 8px 0; }
+    .user { background: #243044; }
+    .agent { background: #182028; }
+    .trace { color: var(--muted); font-size: 13px; }
+    form { display: flex; gap: 8px; margin-top: 12px; }
+    textarea, input[type="text"] {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: #0e1319;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px;
+      font: inherit;
+    }
+    textarea { min-height: 72px; resize: vertical; }
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font: inherit;
+      background: var(--accent);
+      color: #071018;
+      cursor: pointer;
+    }
+    button.secondary { background: #2a3544; color: var(--text); }
+    button.danger { background: var(--danger); color: #2a0d0a; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    #confirm {
+      display: none;
+      margin-top: 12px;
+      border: 1px solid var(--warn);
+      background: #2a2416;
+      border-radius: 12px;
+      padding: 12px;
+    }
+    code { font-family: Consolas, monospace; }
+    footer { margin-top: 18px; color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>AI Diagnostic Rescue Stick</h1>
+        <p class="muted">Offline diagnostics. Nothing is written until you confirm it.</p>
+      </div>
+      <div class="pills">
+        <span id="modePill" class="pill ok">read only</span>
+        <span id="llmPill" class="pill">model …</span>
+        <span id="obdPill" class="pill">OBD …</span>
+      </div>
+    </header>
+    <div class="row">
+      <button id="checklist" class="secondary" type="button">Run read-only checklist</button>
+      <button id="modeButton" class="secondary" type="button">Switch to guided mode</button>
+    </div>
+    <div id="log" aria-live="polite"></div>
+    <div id="confirm">
+      <p id="confirmText"></p>
+      <p>Type the disk id <code id="confirmExpected"></code> to approve. The drive letter alone leaves the machine unchanged.</p>
+      <input id="typed" type="text" autocomplete="off">
+      <div class="row">
+        <button id="approve" class="danger" type="button">Approve this action</button>
+        <button id="deny" class="secondary" type="button">Cancel</button>
+      </div>
+    </div>
+    <form id="chat">
+      <textarea id="message" placeholder="My computer will not boot. The disk clicks."></textarea>
+      <button type="submit">Send</button>
+    </form>
+    <footer>
+      This page talks only to the agent on this computer. Vehicle work reads the OBD-II port under the dash. Codes are not cleared, and control units are not programmed.
+    </footer>
+  </main>
+  <script>
+    const log = document.getElementById("log");
+    const confirmBox = document.getElementById("confirm");
+    let pending = null;
+
+    function add(className, text) {
+      const node = document.createElement("div");
+      node.className = "msg " + className;
+      node.textContent = text;
+      log.appendChild(node);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function setPill(id, text, kind) {
+      const node = document.getElementById(id);
+      node.textContent = text;
+      node.className = "pill" + (kind ? " " + kind : "");
+    }
+
+    function showPending(item) {
+      pending = item;
+      if (!item) {
+        confirmBox.style.display = "none";
+        return;
+      }
+      confirmBox.style.display = "block";
+      const expected = item.identity || (item.arguments && item.arguments.device) || item.tool;
+      document.getElementById("confirmText").textContent = item.reason || "Confirm this action.";
+      document.getElementById("confirmExpected").textContent = expected;
+      document.getElementById("typed").value = "";
+      document.getElementById("typed").focus();
+    }
+
+    async function refresh() {
+      const response = await fetch("/api/status");
+      const status = await response.json();
+      setPill("modePill", status.mode === "guided" ? "guided" : "read only", status.mode === "guided" ? "warn" : "ok");
+      setPill("llmPill", status.llm.ok ? "model up" : "model down", status.llm.ok ? "ok" : "bad");
+      setPill("obdPill", status.obd.library ? "OBD library ready" : "OBD library optional", status.obd.library ? "ok" : "");
+      document.getElementById("modeButton").textContent = status.mode === "guided" ? "Switch to read-only" : "Switch to guided mode";
+    }
+
+    async function send(text) {
+      add("user", text);
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({message: text})
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        add("agent", body.error || "The request failed.");
+        return;
+      }
+      add("agent", body.reply || "");
+      if (body.trace && body.trace.length) {
+        add("trace", body.trace.map(function (item) {
+          return (item.ok ? "ok  " : "fail  ") + item.tool + ": " + item.summary;
+        }).join("\n"));
+      }
+      showPending(body.pending);
+    }
+
+    document.getElementById("chat").addEventListener("submit", function (event) {
+      event.preventDefault();
+      const box = document.getElementById("message");
+      const text = box.value.trim();
+      if (!text) return;
+      box.value = "";
+      send(text);
+    });
+
+    document.getElementById("checklist").addEventListener("click", function () {
+      send("Run the read-only checklist.");
+    });
+
+    document.getElementById("modeButton").addEventListener("click", async function () {
+      const status = await (await fetch("/api/status")).json();
+      const next = status.mode === "guided" ? "read_only" : "guided";
+      if (next === "guided" && !window.confirm("Guided mode can change a disk after you type its disk id. Switch now?")) return;
+      const response = await fetch("/api/mode", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({mode: next})
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        add("agent", body.error || "Mode was not changed.");
+        return;
+      }
+      if (next === "read_only") showPending(null);
+      refresh();
+    });
+
+    document.getElementById("approve").addEventListener("click", async function () {
+      if (!pending || !pending.id) return;
+      const typed = document.getElementById("typed").value.trim();
+      const response = await fetch("/api/confirm", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({id: pending.id, approve: true, typed: typed})
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        add("agent", body.error || "Not approved.");
+        return;
+      }
+      showPending(null);
+      add("agent", body.reply || "");
+    });
+
+    document.getElementById("deny").addEventListener("click", async function () {
+      if (!pending) return;
+      const response = await fetch("/api/confirm", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({id: pending.id, approve: false, typed: ""})
+      });
+      const body = await response.json();
+      showPending(null);
+      add("agent", body.reply || body.error || "Cancelled.");
+    });
+
+    refresh();
+    setInterval(refresh, 15000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "mode": "read_only",
+  "llm_base": "http://127.0.0.1:8080/v1",
+  "bind": "127.0.0.1",
+  "port": 8765,
+  "context": 4096,
+  "gpu_layers": 0,
+  "model_filename": "Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf"
+}

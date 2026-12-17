@@ -1,0 +1,36 @@
+#!/bin/sh
+# SystemRescue runs "autorun" or "autorun" plus one suffix (0-9 or A-F).
+# This file is autorun0 so that search executes it. It exits 0 when the
+# project folder is missing so a live boot is not failed by the agent.
+
+set -u
+
+log() { echo "rescue-stick: $*"; }
+
+find_root() {
+  for cand in /rescue-stick /run/archiso/bootmnt/rescue-stick /run/archiso/bootmnt/ai-diagnostic-rescue-stick; do
+    if [ -f "$cand/rescue_agent/__main__.py" ]; then
+      echo "$cand"
+      return 0
+    fi
+  done
+  for base in /run/archiso/bootmnt /mnt /media /run/media; do
+    [ -d "$base" ] || continue
+    # Four levels below the mount root covers /run/media/<user>/<label>/rescue-stick.
+    for dir in "$base" "$base"/* "$base"/*/* "$base"/*/*/* "$base"/*/*/*/*; do
+      if [ -f "$dir/rescue_agent/__main__.py" ]; then
+        echo "$dir"
+        return 0
+      fi
+    done
+  done
+  return 1
+}
+
+ROOT=$(find_root) || { log "project folder not found"; exit 0; }
+log "using $ROOT"
+if [ ! -x "$ROOT/launch/rescue-stick.sh" ]; then
+  chmod +x "$ROOT/launch/rescue-stick.sh" 2>/dev/null || true
+fi
+sh "$ROOT/launch/rescue-stick.sh" --background --no-browser || log "launcher returned $?"
+exit 0

@@ -1,0 +1,5 @@
+# The agent, the web UI, and the tests use the Python standard library.
+# Python 3.10 or newer.
+#
+# Optional vehicle reads:
+#   pip install -r requirements-obd.txt
